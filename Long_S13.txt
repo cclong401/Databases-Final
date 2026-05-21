@@ -1,0 +1,160 @@
+set serveroutput on;
+
+
+/************** Part II:   Reporting procedure S13_ORDER_RPT  ****************************************/
+
+create or replace procedure S13_ORDER_RPT as
+	short_divider	varchar2(13) := '============ ';
+	long_divider 	varchar2(36) := '=================================== ';
+	cursor report_cursor is
+		select
+			p.pastry_code code,
+			p.pastry_name name,
+			sum(ol.quantity_ordered) qty,
+			p.pastry_qty_on_hand qoh
+		from
+			s13_pastry 		p,
+			s13_order_line 	ol
+		where
+			p.pastry_code = ol.pastry_code
+		group by
+			p.pastry_code,
+			p.pastry_name,
+			p.pastry_qty_on_hand
+		order by
+			p.pastry_code;
+	report_row 		report_cursor%rowtype;
+begin
+
+	/* Report Header */
+	dbms_output.put_line(chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || 'Pastries by Sunnee');
+	dbms_output.put_line(chr(9) || chr(9) || chr(9) || 'Pastry Order Report as of: '
+						|| to_char(sysdate, 'Day, Mon DD, YYYY'));
+	dbms_output.put_line(chr(10));	-- New line
+	
+	/* Attribute Header */
+	dbms_output.put_line('Pastry Code'
+						|| chr(9) || chr(9) || chr(9) || 'Pastry Description'
+						|| chr(9) || chr(9) || chr(9) || chr(9) || 'Qty sold'
+						|| chr(9) || 'Qty on hand');
+	dbms_output.put_line(short_divider || long_divider || short_divider || short_divider);
+	
+	open report_cursor;
+	
+	loop
+		fetch report_cursor
+		into report_row;
+		
+		exit when report_cursor%notfound;
+		
+		/* This is definitely not the optimal way to format... */
+		if (report_row.code = 700) then
+		dbms_output.put_line(chr(9) || report_row.code
+							|| chr(9) || chr(9) || chr(9) || report_row.name
+							|| chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || report_row.qty
+							|| chr(9) || chr(9) || chr(9) || report_row.qoh);
+		elsif (report_row.code = 702) then
+		dbms_output.put_line(chr(9) || report_row.code
+							|| chr(9) || chr(9) || chr(9) || report_row.name
+							|| chr(9) || chr(9) || report_row.qty
+							|| chr(9) || chr(9) || chr(9) || report_row.qoh);
+		elsif (report_row.code = 710) then
+		dbms_output.put_line(chr(9) || report_row.code
+							|| chr(9) || chr(9) || chr(9) || report_row.name
+							|| chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || report_row.qty
+							|| chr(9) || chr(9) || chr(9) || report_row.qoh);
+		elsif (report_row.code = 750) then
+		dbms_output.put_line(chr(9) || report_row.code
+							|| chr(9) || chr(9) || chr(9) || report_row.name
+							|| chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || chr(9) || report_row.qty
+							|| chr(9) || chr(9) || chr(9) || report_row.qoh);
+		else
+		dbms_output.put_line(chr(9) || report_row.code
+							|| chr(9) || chr(9) || chr(9) || report_row.name
+							|| chr(9) || chr(9) || chr(9) || chr(9) || report_row.qty
+							|| chr(9) || chr(9) || chr(9) || report_row.qoh);
+		end if;
+	end loop;
+	
+	close report_cursor;
+	
+	/* Footer */
+	dbms_output.put_line(short_divider || long_divider || short_divider || short_divider);
+
+end;
+
+
+
+
+/************** Part II:  Execute statement for reporting procedure **********************************/
+
+exec S13_ORDER_RPT;
+
+
+
+
+/************** Part III:  Sequence S13_ORDERLINE_SEQ to be used in insert proc  *********************/
+
+drop sequence s13_orderline_seq;
+create sequence s13_orderline_seq
+start with 10
+increment by 1
+nocycle
+nocache;
+
+
+
+
+/************** Part III:  Insert Procedure S13_OL_IST_PROC ******************************************/
+
+create or replace procedure s13_ol_ist_proc (w_order in number, w_line in number, w_code in number, w_qty in number) as
+begin
+
+	insert into s13_order_line 	(order_num,	order_line_num,	pastry_code, 	quantity_ordered)
+	values 						(w_order, 	w_line, 		w_code, 		w_qty);
+	
+	dbms_output.put_line('Order line added.');
+
+end;
+
+
+
+
+/************** Part III:  Include one execute statement of the above procedure **********************/
+
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 750, 10);
+
+
+
+
+/************** Part IV:  Create a trigger named S13_PASTRY_QTY_UPD_TRIG *****************************/
+
+create or replace trigger s13_pastry_qty_upd_trig
+after insert on s13_order_line for each row
+begin
+
+	update s13_pastry
+		set pastry_qty_on_hand = pastry_qty_on_hand - :new.quantity_ordered
+		where s13_pastry.pastry_code = :new.pastry_code;
+		
+	dbms_output.put_line('QOH modified.');
+
+end;
+
+
+
+
+/************** Part IV: Prepare 10 execute statements for your procedure  ***************************/
+
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 700, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 702, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 710, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 720, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 732, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 735, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 740, 1500);
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 750, 1500);
+
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 750, 5500);
+
+exec s13_ol_ist_proc(10010, s13_orderline_seq.nextval, 710, -4500);
